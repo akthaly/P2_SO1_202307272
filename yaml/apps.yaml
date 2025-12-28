@@ -1,0 +1,199 @@
+# --- 1. GO gRPC SERVER ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grpc-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grpc-server
+  template:
+    metadata:
+      labels:
+        app: grpc-server
+    spec:
+      containers:
+      - name: grpc-server
+        image: 35.173.47.56:5000/go-server:v2
+        ports:
+        - containerPort: 50051
+        env:
+        - name: KAFKA_ADDR
+          value: "kafka-service:9092"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grpc-server-service
+spec:
+  ports:
+  - port: 50051
+  selector:
+    app: grpc-server
+
+# --- 2. GO API REST (Cliente gRPC) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-go
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-go
+  template:
+    metadata:
+      labels:
+        app: api-go
+    spec:
+      containers:
+      - name: api-go
+        image: 35.173.47.56:5000/go-api:v1
+        ports:
+        - containerPort: 8080
+        env:
+        - name: GRPC_SERVER_ADDR
+          value: "grpc-server-service:50051"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-go-service
+spec:
+  ports:
+  - port: 8080
+  selector:
+    app: api-go
+
+# --- 3. RUST API (Entrada pública con HPA activo) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-rust
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-rust
+  template:
+    metadata:
+      labels:
+        app: api-rust
+    spec:
+      containers:
+      - name: api-rust
+        image: 35.173.47.56:5000/rust-api:v2
+        ports:
+        - containerPort: 3000
+        env:
+        - name: API_GO_URL
+          value: "http://api-go-service:8080/venta"
+        # IMPORTANTE: Esto habilita el HPA
+        resources:
+          requests:
+            cpu: "100m"
+          limits:
+            cpu: "200m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-rust-public
+spec:
+  type: NodePort
+  ports:
+  - port: 3000
+    targetPort: 3000
+    nodePort: 30000
+  selector:
+    app: api-rust
+
+# --- 4. CONSUMER ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: consumer
+  template:
+    metadata:
+      labels:
+        app: consumer
+    spec:
+      containers:
+      - name: consumer
+        image: 35.173.47.56:5000/consumer:v3
+        env:
+        - name: KAFKA_ADDR
+          value: "kafka-service:9092"
+        - name: VALKEY_ADDR
+          value: "valkey-service:6379"
+
+# --- 5. VALKEY DB (Con 2 Réplicas) ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valkey-db
+spec:
+  replicas: 2  # Requisito del PDF
+  selector:
+    matchLabels:
+      app: valkey
+  template:
+    metadata:
+      labels:
+        app: valkey
+    spec:
+      containers:
+      - name: valkey
+        image: valkey/valkey:7.2
+        ports:
+        - containerPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey-service
+spec:
+  ports:
+  - port: 6379
+  selector:
+    app: valkey
+
+# --- 6. GRAFANA ---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      containers:
+      - name: grafana
+        image: grafana/grafana:latest
+        ports:
+        - containerPort: 3000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana-service
+spec:
+  type: NodePort
+  ports:
+  - port: 3000
+    targetPort: 3000
+    nodePort: 32000
+  selector:
+    app: grafana

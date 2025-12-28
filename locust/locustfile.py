@@ -9,7 +9,7 @@ class BlackFridayUser(HttpUser):
     @task
     def enviar_venta(self):
         # Categorías según el enum del proto: 
-        # 1: Electronica, 2: Ropa, 3: Hogar, 4: Belleza [cite: 95-98]
+        # 1: Electronica, 2: Ropa, 3: Hogar, 4: Belleza 
         categoria = random.randint(1, 4)
         
         # Productos de ejemplo por categoría

@@ -7,6 +7,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
+use std::env;
 
 // ======================================================================
 // ESTRUCTURAS DE DATOS (Basadas en el Proto del proyecto )
@@ -14,10 +15,10 @@ use std::net::SocketAddr;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 struct Venta {
-    categoria: i32,        // 1-4 según el enum [cite: 95-98]
+    categoria: i32,        // 1-4 según el enum 
     producto: String,      // Nombre del producto
-    precio: f64,           // Precio (double en proto [cite: 90])
-    cantidad_vendida: i32, // Cantidad (int32 en proto [cite: 91])
+    precio: f64,           // Precio (double en proto )
+    cantidad_vendida: i32, // Cantidad (int32 en proto )
 }
 
 #[derive(Serialize)]
@@ -25,7 +26,7 @@ struct Respuesta {
     mensaje: String,
     venta_recibida: Venta,
 }
-
+ 
 // ======================================================================
 // FUNCIÓN PRINCIPAL
 // ======================================================================
@@ -33,8 +34,7 @@ struct Respuesta {
 #[tokio::main]
 async fn main() {
     // Definimos la ruta /vender para recibir los datos de Locust
-    let app = Router::new()
-        .route("/vender", post(recibir_venta));
+    let app = Router::new().route("/vender", post(recibir_venta));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 3000));
     println!("API de Black Friday (Rust) corriendo en http://{}", addr);
@@ -60,13 +60,20 @@ async fn recibir_venta(Json(payload): Json<Venta>) -> impl IntoResponse {
         venta_recibida: payload.clone(),
     };
 
-    let _ = reqwest::Client::new()
-        // Esto es para probarlo localmente
-        //.post("http://localhost:8080/venta")
-        .post("http://api-go:8080/venta")
+    // Obtener la URL de la variable de entorno, o usar localhost por defecto
+    let api_go_url = std::env::var("API_GO_URL")
+        .unwrap_or_else(|_| "http://localhost:8080/venta".to_string());
+
+    let respuesta_go = reqwest::Client::new()
+        .post(&api_go_url) // Usamos la variable aquí
         .json(&payload)
         .send()
         .await;
+
+    match respuesta_go {
+        Ok(res) => println!("Respuesta de Go: {}", res.status()),
+        Err(e) => println!("ERROR conectando con Go: {}", e),
+    }
 
     (StatusCode::OK, Json(respuesta))
 }

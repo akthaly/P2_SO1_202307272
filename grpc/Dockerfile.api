@@ -1,0 +1,18 @@
+# Dockerfile.api
+FROM golang:1.24-alpine
+
+WORKDIR /app
+
+# Copiamos los archivos de definición de módulos
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copiamos todo el código fuente (api.go, server.go, proto/, grpcclient/)
+COPY . .
+
+# Compilamos ESPECÍFICAMENTE api.go que es tu REST Client
+RUN go build -o api-rest api.go
+
+EXPOSE 8080
+
+CMD ["./api-rest"]

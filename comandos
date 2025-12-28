@@ -1,0 +1,29 @@
+# 1. Consumer (Versión 3 o la que estés usando)
+cd consumer
+docker build -t 35.173.47.56:5000/consumer:v3 .
+docker push 35.173.47.56:5000/consumer:v3
+cd ..
+
+# 2. Rust API
+docker build -t 35.173.47.56:5000/rust-api:v2 -f rust/api-rust/Dockerfile rust/api-rust/
+docker push 35.173.47.56:5000/rust-api:v2
+
+# 3. Go API
+docker build -t 35.173.47.56:5000/go-api:v1 -f grpc/Dockerfile.api grpc/
+docker push 35.173.47.56:5000/go-api:v1
+
+# 4. Go Server
+docker build -t 35.173.47.56:5000/go-server:v2 -f grpc/Dockerfile.server grpc/
+docker push 35.173.47.56:5000/go-server:v2
+
+
+# Define tu IP de Zot si no la tienes en memoria
+export IP_ZOT=35.173.47.56
+
+# 1. Construir y Subir v3
+cd ~/Desktop/Proyecto2/consumer
+docker build -t $IP_ZOT:5000/consumer:v3 .
+docker push $IP_ZOT:5000/consumer:v3
+
+#GRAFANA
+valkey-service:6379
